@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-1">Courses offered in {{ term }}</h1>
+<p class="text-sm text-slate-500 mb-6">Green courses are open to you. Locked ones show what you still need.</p>
+
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-slate-500">
+      <tr><th class="px-4 py-2">Code</th><th>Course</th><th>Credits</th><th>Level</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        <tr class="border-t border-slate-100">
+          <td class="px-4 py-2 font-semibold">{{ r.course.code }}</td>
+          <td>{{ r.course.name }}</td>
+          <td>{{ r.course.credits }}</td>
+          <td>{{ r.course.level }}</td>
+          <td>
+            {% if r.eligible %}
+              <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs">✓ Eligible</span>
+            {% elif r.reason == "Already passed" %}
+              <span class="rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs">Already passed</span>
+            {% else %}
+              <span class="rounded-full bg-red-100 text-red-800 px-2 py-0.5 text-xs">🔒 Needs
+                {% for m in r.missing %}{{ m.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="px-4 py-3 text-slate-400">No courses offered this term.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

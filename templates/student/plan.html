@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-6">
+  <h1 class="text-2xl font-bold">My plan · {{ term }}</h1>
+  {% if plan %}
+    <span class="rounded-full px-3 py-1 text-xs font-medium
+      {% if plan.status == 'APPROVED' %}bg-emerald-100 text-emerald-800
+      {% elif plan.status == 'REJECTED' %}bg-red-100 text-red-800
+      {% elif plan.status == 'SUBMITTED' %}bg-amber-100 text-amber-800
+      {% else %}bg-slate-100 text-slate-700{% endif %}">{{ plan.get_status_display }}</span>
+  {% endif %}
+</div>
+
+{% if plan and sections %}
+  {% if plan.advisor_comment %}
+    <div class="mb-4 rounded-lg bg-white border border-slate-200 px-4 py-3 text-sm">
+      <b>Advisor comment:</b> {{ plan.advisor_comment }}
+    </div>
+  {% endif %}
+
+  <p class="text-sm text-slate-500 mb-3">{{ credits }} credits</p>
+  {% include "_week.html" %}
+
+  <div class="mt-6 flex gap-3">
+    {% if plan.status == 'DRAFT' %}
+      <form method="post" action="{% url 'submit_plan' %}">
+        {% csrf_token %}
+        <button class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">Submit to advisor</button>
+      </form>
+    {% endif %}
+    {% if plan.status == 'DRAFT' or plan.status == 'REJECTED' %}
+      <a href="{% url 'generate' %}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100">Choose a different timetable</a>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="bg-white rounded-xl border border-slate-200 p-8 text-center">
+    <p class="text-slate-600 mb-4">You don't have a plan for this term yet.</p>
+    <a href="{% url 'generate' %}" class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">Generate my schedule</a>
+  </div>
+{% endif %}
+{% endblock %}

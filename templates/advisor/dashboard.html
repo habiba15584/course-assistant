@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">My students · {{ term }}</h1>
+
+<div class="grid md:grid-cols-2 gap-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold mb-3">Plans to review</h2>
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500"><tr><th class="py-1">Student</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for p in plans %}
+          <tr class="border-t border-slate-100">
+            <td class="py-2">{{ p.student.get_full_name|default:p.student.username }}</td>
+            <td>
+              <span class="rounded-full px-2 py-0.5 text-xs
+                {% if p.status == 'APPROVED' %}bg-emerald-100 text-emerald-800
+                {% elif p.status == 'REJECTED' %}bg-red-100 text-red-800
+                {% elif p.status == 'SUBMITTED' %}bg-amber-100 text-amber-800
+                {% else %}bg-slate-100 text-slate-700{% endif %}">{{ p.get_status_display }}</span>
+            </td>
+            <td class="text-right"><a href="{% url 'review_plan' p.pk %}" class="text-indigo-700 hover:underline">Open</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3" class="py-2 text-slate-400">No plans yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-semibold mb-3">Advisees</h2>
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500"><tr><th class="py-1">ID</th><th>Name</th><th>Major</th><th>GPA</th></tr></thead>
+      <tbody>
+        {% for s in students %}
+          <tr class="border-t border-slate-100">
+            <td class="py-2">{{ s.student_id }}</td>
+            <td>{{ s.user.get_full_name|default:s.user.username }}</td>
+            <td>{{ s.major }}</td>
+            <td class="{% if s.gpa < 2 %}text-red-700 font-semibold{% endif %}">{{ s.gpa }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="py-2 text-slate-400">No students assigned.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

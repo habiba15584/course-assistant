@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{% url 'advisor_dashboard' %}" class="text-sm text-indigo-700 hover:underline">← Back</a>
+<h1 class="text-2xl font-bold mt-2 mb-1">{{ plan.student.get_full_name|default:plan.student.username }}</h1>
+<p class="text-sm text-slate-500 mb-6">
+  {{ profile.student_id }} · {{ profile.major }} · GPA {{ profile.gpa }} ·
+  {{ credits }} / {{ limit }} credits · Status: <b>{{ plan.get_status_display }}</b>
+</p>
+
+{% include "_week.html" %}
+
+<form method="post" class="mt-6 bg-white rounded-xl border border-slate-200 p-5 max-w-xl">
+  {% csrf_token %}
+  <label class="block text-sm font-medium mb-1" for="comment">Comment to student (optional)</label>
+  <textarea id="comment" name="comment" rows="3"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm mb-3">{{ plan.advisor_comment }}</textarea>
+  <div class="flex gap-3">
+    <button name="action" value="approve" class="rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm hover:bg-emerald-700">Approve</button>
+    <button name="action" value="reject" class="rounded-lg bg-red-600 text-white px-4 py-2 text-sm hover:bg-red-700">Reject</button>
+  </div>
+</form>
+{% endblock %}
