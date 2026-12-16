@@ -24,3 +24,21 @@ class Attendance(models.Model):
 
     def __str__(self):
         return f"{self.student} - {self.section.course.code} {self.date}"
+
+
+class RegistrationVerification(models.Model):
+    """One supervised registration event per plan; legacy class attendance is preserved."""
+    class Method(models.TextChoices):
+        FACE = "FACE", "Face-assisted (staff confirmed)"
+        MANUAL = "MANUAL", "Manual ID check"
+
+    plan = models.OneToOneField("registration.Plan", on_delete=models.PROTECT,
+                                related_name="verification")
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name="registration_verifications")
+    verified_at = models.DateTimeField(auto_now_add=True)
+    method = models.CharField(max_length=6, choices=Method.choices)
+    confidence = models.FloatField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.plan} - {self.verified_at:%Y-%m-%d}"

@@ -80,17 +80,26 @@ def generate_schedules(student, term, course_codes, prefs=None, time_limit=5.0):
     limit = credit_limit(student)
     if total > limit:
         errors.append(f"Total {total} credits is over your limit of {limit}.")
+    if not courses or set(course_codes) != {c.code for c in courses}:
+        errors.append("Choose valid course codes.")
+    if any(d not in DAYS for d in prefs.days_off) or prefs.prefer not in ("any", "morning", "evening"):
+        errors.append("Invalid schedule preferences.")
+    if not 1 <= prefs.max_options <= 20:
+        errors.append("Invalid number of timetable options.")
     if errors:
         return {"options": [], "errors": errors}
 
-    sections = list(Section.objects.filter(term=term, course__in=courses)
-                    .select_related("course"))
+    from registration.validation import full_section_ids
+    full = full_section_ids(term)
+    all_sections = list(Section.objects.filter(term=term, course__in=courses).select_related("course"))
+    sections = [s for s in all_sections if s.pk not in full]
     groups = defaultdict(list)               # (course, kind) -> sections to choose from
     for s in sections:
         groups[(s.course_id, s.kind)].append(s)
     for c in courses:
-        if not any(key[0] == c.id for key in groups):
-            return {"options": [], "errors": [f"{c.code} has no sections this term."]}
+        required = {(s.course_id, s.kind) for s in all_sections if s.course_id == c.id}
+        if not required or not required.issubset(groups):
+            return {"options": [], "errors": [f"{c.code} has no available complete set of sections."]}
 
     model = cp_model.CpModel()
     x = {s.id: model.NewBoolVar(f"s{s.id}") for s in sections}

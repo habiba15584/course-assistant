@@ -1,214 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Attendance · {{ section.course.code }}{% endblock %}
 {% block content %}
-<a href="{% url 'attendance_sections' %}" class="text-sm text-indigo-700 hover:underline">← All classes</a>
-<h1 class="text-2xl font-bold mt-2 mb-1">{{ section.course.code }} {{ section.get_kind_display }} G{{ section.group }}</h1>
-<p class="text-sm text-slate-500 mb-6">
-  {{ section.course.name }} · {{ section.get_day_display }} {{ section.start|time:"H:i" }}–{{ section.end|time:"H:i" }} ·
-  {{ section.room }} · {{ today|date:"j M Y" }}
-</p>
-
-<div class="grid md:grid-cols-2 gap-6">
-  <!-- Camera -->
-  <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <h2 class="font-semibold mb-3">Face ID</h2>
-    <div id="camera" class="aspect-square w-full max-w-xs bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center text-slate-400 text-sm mb-3">
-      Camera is off
-    </div>
-    <div class="flex flex-wrap gap-2 mb-4">
-      <button id="startBtn" class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">Start camera</button>
-      <button id="stopBtn" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100 hidden">Stop</button>
-      <label class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-100 cursor-pointer">
-        Test with a photo
-        <input id="photoInput" type="file" accept="image/*" class="hidden">
-      </label>
-    </div>
-    <img id="photoPreview" class="hidden w-32 h-32 object-cover rounded-lg mb-3" alt="Test photo">
-
-    <div class="text-sm">
-      <div class="flex justify-between mb-1">
-        <span>Detected: <b id="predName">—</b></span>
-        <span id="predPct" class="text-slate-500"></span>
-      </div>
-      <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div id="predBar" class="h-full bg-indigo-500 transition-all" style="width:0%"></div>
-      </div>
-      <p class="text-xs text-slate-500 mt-2">A student is marked present when the match is at least {{ threshold_pct }}%.</p>
-    </div>
-    <div id="log" class="mt-4 space-y-1 text-xs max-h-40 overflow-y-auto"></div>
-  </div>
-
-  <!-- Roster -->
-  <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="font-semibold">Students</h2>
-      <span class="text-sm text-slate-500"><span id="presentCount">{{ students|length }}</span></span>
-    </div>
-    <table class="w-full text-sm">
-      <tbody>
-        {% for s in students %}
-          <tr class="border-t border-slate-100" id="row-{{ s.user.id }}">
-            <td class="py-2">{{ s.user.get_full_name|default:s.user.username }}</td>
-            <td class="status text-right">
-              {% if s.record %}
-                <span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs">✓ Present {{ s.record.time|time:"H:i" }}</span>
-              {% else %}
-                <button data-id="{{ s.user.id }}" class="manual rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100">Mark present</button>
-              {% endif %}
-            </td>
-          </tr>
-        {% empty %}
-          <tr><td class="py-2 text-slate-400">No students with an approved plan in this class.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <a href="{% url 'attendance_report' section.pk %}" class="inline-block mt-4 text-sm text-indigo-700 hover:underline">View attendance report →</a>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+<a href="{% url 'attendance_sections' %}" class="text-indigo-700 text-sm">← Registration queue</a>
+<h1 class="text-2xl font-bold mt-2 mb-2">Verify registration</h1>
+<p class="text-slate-500 mb-5">{{ plan.student.get_full_name|default:plan.student.username }} · {{ plan.student.profile.student_id }} · {{ plan.term }} · {{ plan.get_status_display }}</p>
+<div class="grid md:grid-cols-2 gap-5">
+<div class="bg-white border rounded-xl p-5"><h2 class="font-semibold mb-3">Selected timetable · {{ plan.total_credits }} credits</h2><ul class="space-y-2 text-sm">{% for s in sections %}<li>{{ s }}</li>{% empty %}<li>No sections selected.</li>{% endfor %}</ul></div>
+<div class="bg-white border rounded-xl p-5">
+{% if plan.status == 'CONFIRMED' %}
+<h2 class="text-emerald-700 font-semibold">Registration confirmed</h2><p class="mt-2">{{ plan.verification.verified_at }} · {{ plan.verification.get_method_display }}</p><p>Verified by: {{ plan.verification.verified_by }}</p>
+{% elif plan.status == 'APPROVED' and plan.term.registration_open and plan.term.is_current %}
+<h2 class="font-semibold mb-2">Supervised face check</h2><p class="text-sm text-slate-500 mb-3">The model suggests a match only. Staff must check the student's identity and physical presence. No liveness detection is provided. Use manual ID check if the model is unavailable.</p>
+<div id="camera" class="bg-slate-100 rounded-lg w-full max-w-xs aspect-square flex items-center justify-center mb-3">Camera off</div>
+<div class="flex gap-2"><button id="start" type="button" class="bg-indigo-600 text-white rounded px-3 py-2">Start camera</button><button id="stop" type="button" class="border rounded px-3 py-2">Stop</button></div>
+<p id="prediction" class="my-3 text-sm" aria-live="polite">Waiting for a match.</p>
+<form method="post" action="{% url 'confirm_registration' plan.pk %}">{% csrf_token %}
+<input type="hidden" id="label" name="label"><input type="hidden" id="confidence" name="confidence">
+<label class="flex gap-2 my-3 text-sm"><input type="checkbox" name="checked" value="yes" required> I checked the student's identity and physical presence.</label>
+<div class="flex flex-wrap gap-2"><button id="face" name="method" value="FACE" disabled class="bg-emerald-700 text-white rounded px-3 py-2 disabled:opacity-40">Confirm with face suggestion</button><button name="method" value="MANUAL" class="border rounded px-3 py-2">Confirm with manual ID check</button></div>
+</form>
+{{ model_url|json_script:"model-url" }}{{ expected_name|json_script:"expected-name" }}{{ threshold|json_script:"threshold" }}
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 <script>
-(() => {
-  const MODEL_URL = "{{ model_url }}";
-  const THRESHOLD = {{ threshold }};
-  const MARK_URL = "{% url 'mark_attendance' section.pk %}";
-  const CSRF = "{{ csrf_token }}";
-  const NEEDED_FRAMES = 3;          // same face in 3 checks in a row before marking
-
-  let model = null, webcam = null, running = false;
-  let streak = { label: null, count: 0 };
-  const sent = new Set();           // labels already sent this session
-
-  const $ = (id) => document.getElementById(id);
-
-  function updateCount() {
-    const total = document.querySelectorAll('tr[id^="row-"]').length;
-    const present = document.querySelectorAll('tr[id^="row-"] .bg-emerald-100').length;
-    $("presentCount").textContent = `${present} / ${total} present`;
-  }
-  updateCount();
-
-  function log(text, colour) {
-    const line = document.createElement("div");
-    line.className = colour;
-    line.textContent = new Date().toLocaleTimeString().slice(0, 5) + "  " + text;
-    $("log").prepend(line);
-  }
-
-  function showPresent(id, time) {
-    const cell = document.querySelector(`#row-${id} .status`);
-    if (cell) cell.innerHTML =
-      `<span class="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs">✓ Present ${time}</span>`;
-    updateCount();
-  }
-
-  async function send(data) {
-    const body = new FormData();
-    Object.entries(data).forEach(([k, v]) => body.append(k, v));
-    const r = await fetch(MARK_URL, { method: "POST", body, headers: { "X-CSRFToken": CSRF } });
-    return r.json();
-  }
-
-  async function report(label, prob) {
-    const res = await send({ label, confidence: prob });
-    if (res.status === "marked") { showPresent(res.student_id, res.time); log(`✓ ${res.name} marked present (${res.confidence}%)`, "text-emerald-700"); }
-    else if (res.status === "already") log(`${res.name} is already marked`, "text-slate-500");
-    else if (res.status === "not_in_section") log(`${res.name} is not registered in this class`, "text-amber-700");
-  }
-
-  async function loadModel() {
-    if (model) return model;
-    $("predName").textContent = "loading model…";
-    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
-    $("predName").textContent = "—";
-    return model;
-  }
-
-  function show(best) {
-    const pct = Math.round(best.probability * 100);
-    $("predName").textContent = best.className;
-    $("predPct").textContent = pct + "%";
-    $("predBar").style.width = pct + "%";
-    $("predBar").className = "h-full transition-all " + (best.probability >= THRESHOLD ? "bg-emerald-500" : "bg-indigo-500");
-  }
-
-  async function classify(source) {
-    const predictions = await model.predict(source);
-    return predictions.reduce((a, b) => (b.probability > a.probability ? b : a));
-  }
-
-  async function loop() {
-    if (!running) return;
-    webcam.update();
-    const best = await classify(webcam.canvas);
-    show(best);
-    const isFace = !/^(no face|nothing|background)$/i.test(best.className);
-    if (isFace && best.probability >= THRESHOLD) {
-      streak = streak.label === best.className ? { label: best.className, count: streak.count + 1 }
-                                                : { label: best.className, count: 1 };
-      if (streak.count >= NEEDED_FRAMES && !sent.has(best.className)) {
-        sent.add(best.className);
-        report(best.className, best.probability.toFixed(3));
-      }
-    } else {
-      streak = { label: null, count: 0 };
-    }
-    setTimeout(() => requestAnimationFrame(loop), 300);
-  }
-
-  $("startBtn").onclick = async () => {
-    try {
-      await loadModel();
-      webcam = new tmImage.Webcam(300, 300, true);
-      await webcam.setup();
-      await webcam.play();
-      $("camera").innerHTML = "";
-      $("camera").appendChild(webcam.canvas);
-      webcam.canvas.className = "w-full h-full";
-      running = true;
-      $("startBtn").classList.add("hidden");
-      $("stopBtn").classList.remove("hidden");
-      loop();
-    } catch (e) {
-      log("Could not start the camera: " + e.message, "text-red-700");
-    }
-  };
-
-  $("stopBtn").onclick = () => {
-    running = false;
-    if (webcam) webcam.stop();
-    $("camera").textContent = "Camera is off";
-    $("stopBtn").classList.add("hidden");
-    $("startBtn").classList.remove("hidden");
-  };
-
-  $("photoInput").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    await loadModel();
-    const img = $("photoPreview");
-    img.src = URL.createObjectURL(file);
-    img.classList.remove("hidden");
-    await img.decode();
-    const best = await classify(img);
-    show(best);
-    const isFace = !/^(no face|nothing|background)$/i.test(best.className);
-    if (!isFace) log("No face found in the photo", "text-slate-500");
-    else if (best.probability < THRESHOLD) log(`Not sure (${best.className} ${Math.round(best.probability * 100)}%) – not marked`, "text-amber-700");
-    else report(best.className, best.probability.toFixed(3));
-    e.target.value = "";
-  };
-
-  document.querySelectorAll("button.manual").forEach((btn) => {
-    btn.onclick = async () => {
-      const res = await send({ student_id: btn.dataset.id });
-      if (res.status === "marked" || res.status === "already") {
-        showPresent(res.student_id, res.time);
-        log(`✓ ${res.name} marked present (manual)`, "text-emerald-700");
-      }
-    };
-  });
+(()=>{
+ const el=id=>document.getElementById(id), data=id=>JSON.parse(el(id).textContent);
+ const url=data('model-url').replace(/\/?$/, '/'), expected=data('expected-name').trim().toLowerCase(), threshold=data('threshold');
+ let webcam, model, running=false, streak=0, generation=0;
+ function reset(){streak=0;el('face').disabled=true;el('label').value='';el('confidence').value='';}
+ function stop(){generation++;running=false;if(webcam)webcam.stop();el('camera').textContent='Camera off';reset();el('start').disabled=false;}
+ async function loop(token){if(!running||token!==generation)return;try{webcam.update();const predictions=await model.predict(webcam.canvas);if(!running||token!==generation)return;const best=predictions.reduce((a,b)=>b.probability>a.probability?b:a);el('prediction').textContent=best.className+' — '+Math.round(best.probability*100)+'%';if(expected && best.className.trim().toLowerCase()===expected && best.probability>=threshold){streak++;if(streak>=3){el('label').value=best.className;el('confidence').value=best.probability;el('face').disabled=false;}}else reset();setTimeout(()=>loop(token),300);}catch(e){stop();el('prediction').textContent='Camera/model error: '+e.message;}}
+ el('start').onclick=async()=>{const token=++generation;el('start').disabled=true;reset();try{model=model||await tmImage.load(url+'model.json',url+'metadata.json');if(token!==generation)return;webcam=new tmImage.Webcam(300,300,true);await webcam.setup();if(token!==generation){webcam.stop();return;}await webcam.play();if(token!==generation){webcam.stop();return;}el('camera').textContent='';el('camera').appendChild(webcam.canvas);webcam.canvas.className='w-full h-full';running=true;loop(token);}catch(e){stop();el('prediction').textContent='Could not start: '+e.message;}};
+ el('stop').onclick=stop;window.addEventListener('pagehide',stop);
 })();
 </script>
+{% else %}<p>This plan is not available for confirmation.</p>{% endif %}
+</div></div>
 {% endblock %}
