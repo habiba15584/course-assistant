@@ -24,7 +24,9 @@
 <script>
 (()=>{
  const el=id=>document.getElementById(id), data=id=>JSON.parse(el(id).textContent);
- const url=data('model-url').replace(/\/?$/, '/'), expected=data('expected-name').trim().toLowerCase(), threshold=data('threshold');
+ const configuredUrl=data('model-url');
+ if (!configuredUrl) {el('start').disabled=true;el('stop').disabled=true;el('prediction').textContent='Face model not configured for this demo. Use supervised manual ID verification.';return;}
+ const url=configuredUrl.replace(/\/?$/, '/'), expected=data('expected-name').trim().toLowerCase(), threshold=data('threshold');
  let webcam, model, running=false, streak=0, generation=0;
  function reset(){streak=0;el('face').disabled=true;el('label').value='';el('confidence').value='';}
  function stop(){generation++;running=false;if(webcam)webcam.stop();el('camera').textContent='Camera off';reset();el('start').disabled=false;}
