@@ -29,6 +29,12 @@
       <p class="text-sm mb-4">Your plan status:
         <span class="font-semibold">{{ plan.get_status_display }}</span></p>
       <a href="{% url 'my_plan' %}" class="inline-block rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">View my plan</a>
+      {% if plan.status == "APPROVED" and term.registration_open %}
+        <a href="{% url 'student_attendance' %}" class="inline-block mt-2 rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm hover:bg-emerald-700">Take attendance</a>
+        <p class="text-sm text-emerald-700 mt-2">Your plan is approved. Check in to confirm registration.</p>
+      {% elif plan.status == "CONFIRMED" %}
+        <p class="text-sm text-emerald-700 mt-2">Registration confirmed.</p>
+      {% endif %}
     {% else %}
       <p class="text-sm mb-4 text-slate-600">You haven't built a plan yet.</p>
       <a href="{% url 'generate' %}" class="inline-block rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">Generate my schedule</a>

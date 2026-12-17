@@ -27,10 +27,11 @@ class Attendance(models.Model):
 
 
 class RegistrationVerification(models.Model):
-    """One supervised registration event per plan; legacy class attendance is preserved."""
+    """One registration event per plan; legacy class attendance is preserved."""
     class Method(models.TextChoices):
         FACE = "FACE", "Face-assisted (staff confirmed)"
         MANUAL = "MANUAL", "Manual ID check"
+        SELF = "SELF", "Student self check-in"
 
     plan = models.OneToOneField("registration.Plan", on_delete=models.PROTECT,
                                 related_name="verification")

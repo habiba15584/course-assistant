@@ -83,17 +83,58 @@ def confirm_registration(request, pk):
                 return back('Face suggestion does not match this student. Retry or check a student ID manually.')
         elif method != RegistrationVerification.Method.MANUAL:
             return back('Choose a valid verification method.')
-        sections = [i.section for i in plan.items.select_related('section__course')]
-        # Serialize confirmations competing for the same sections on databases with row locks.
-        list(Section.objects.select_for_update().filter(pk__in=[s.pk for s in sections]).order_by('pk'))
-        error = validate_sections(plan.student, term, sections, exclude_plan=plan)
+        error = finalize_plan(plan, term, request.user, method, confidence)
         if error:
             return back(error)
-        RegistrationVerification.objects.create(plan=plan, verified_by=request.user, method=method, confidence=confidence)
-        for course_id in {s.course_id for s in sections}:
-            Enrollment.objects.get_or_create(student=plan.student, term=term, course_id=course_id,
-                                            defaults={'status': Enrollment.Status.IN_PROGRESS})
-        plan.status = Plan.Status.CONFIRMED
-        plan.save(update_fields=['status', 'updated'])
     messages.success(request, 'Registration confirmed. Courses have been added to the student transcript.')
     return redirect('verify_registration', pk=pk)
+
+
+def finalize_plan(plan, term, user, method, confidence=None):
+    """Caller holds plan/term locks inside an atomic transaction."""
+    sections = [i.section for i in plan.items.select_related('section__course')]
+    list(Section.objects.select_for_update().filter(pk__in=[s.pk for s in sections]).order_by('pk'))
+    error = validate_sections(plan.student, term, sections, exclude_plan=plan)
+    if error:
+        return error
+    RegistrationVerification.objects.create(plan=plan, verified_by=user, method=method, confidence=confidence)
+    for course_id in {s.course_id for s in sections}:
+        Enrollment.objects.get_or_create(student=plan.student, term=term, course_id=course_id,
+                                         defaults={'status': Enrollment.Status.IN_PROGRESS})
+    plan.status = Plan.Status.CONFIRMED
+    plan.save(update_fields=['status', 'updated'])
+    return None
+
+
+@login_required
+def student_attendance(request):
+    if request.user.role != 'STUDENT' or request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+    if request.method not in ('GET', 'POST'):
+        from django.http import HttpResponseNotAllowed
+        return HttpResponseNotAllowed(['GET', 'POST'])
+    term = Term.objects.filter(is_current=True).first()
+    plan = Plan.objects.filter(student=request.user, term=term).first() if term else None
+    if request.method == 'GET':
+        return render(request, 'attendance/student.html', {'plan': plan, 'term': term})
+    if not plan:
+        messages.error(request, 'No registration plan is available.')
+        return redirect('student_attendance')
+    with transaction.atomic():
+        plan = get_object_or_404(Plan.objects.select_for_update(), pk=plan.pk, student=request.user)
+        term = Term.objects.select_for_update().get(pk=plan.term_id)
+        if plan.status == Plan.Status.CONFIRMED:
+            messages.info(request, 'Registration has already been confirmed.')
+            return redirect('student_attendance')
+        if plan.status != Plan.Status.APPROVED or not term.is_current or not term.registration_open:
+            messages.error(request, 'Your advisor must approve your plan before you can check in.')
+            return redirect('student_attendance')
+        if request.POST.get('checked') != 'yes' or not request.user.check_password(request.POST.get('password', '')):
+            messages.error(request, 'Confirm your attendance and enter your account password.')
+            return redirect('student_attendance')
+        error = finalize_plan(plan, term, request.user, RegistrationVerification.Method.SELF)
+        if error:
+            messages.error(request, error)
+            return redirect('student_attendance')
+    messages.success(request, 'Attendance recorded. Your registration is confirmed.')
+    return redirect('student_attendance')

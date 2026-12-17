@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-2">Registration Attendance</h1>
+<p class="text-slate-500 mb-6">{{ term|default:"No current term" }} · Final course registration check-in</p>
+<div class="max-w-xl bg-white border rounded-xl p-6">
+  {% if plan and plan.status == 'CONFIRMED' %}
+    <h2 class="font-semibold text-emerald-700 text-lg">Registration confirmed</h2>
+    <p class="mt-3">Attendance recorded: {{ plan.verification.verified_at }}</p>
+    <p class="mt-2">{{ plan.verification.get_method_display }}</p>
+    <a class="inline-block mt-4 text-indigo-700" href="{% url 'student_dashboard' %}">Back to dashboard</a>
+  {% elif plan and plan.status == 'APPROVED' and term.registration_open %}
+    <h2 class="font-semibold text-lg mb-3">Your timetable has been approved</h2>
+    <p class="text-sm text-slate-600 mb-4">Confirm your own attendance and re-enter your password to finalize this registration. This records a self check-in, not a biometric identity or physical-presence check.</p>
+    <form method="post" action="{% url 'student_attendance' %}">
+      {% csrf_token %}
+      <label class="block text-sm font-medium mb-1" for="password">Account password</label>
+      <input required id="password" name="password" type="password" autocomplete="current-password" class="border rounded-lg w-full p-2 mb-4">
+      <label class="flex gap-2 text-sm mb-5"><input type="checkbox" required name="checked" value="yes"> I confirm my registration attendance and accept the approved timetable.</label>
+      <button type="submit" class="rounded-lg bg-emerald-600 text-white px-4 py-2 font-medium">Confirm attendance</button>
+    </form>
+  {% else %}
+    <h2 class="font-semibold">Attendance not available yet</h2>
+    <p class="text-sm text-slate-600 mt-2">Your advisor must approve your plan and registration must be open before you can check in.</p>
+    <a class="inline-block mt-4 text-indigo-700" href="{% url 'my_plan' %}">View my plan</a>
+  {% endif %}
+</div>
+{% endblock %}

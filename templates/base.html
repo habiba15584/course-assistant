@@ -16,6 +16,7 @@
           <a href="{% url 'course_list' %}" class="text-sm hover:text-indigo-700">Courses</a>
           <a href="{% url 'generate' %}" class="text-sm hover:text-indigo-700">Generate schedule</a>
           <a href="{% url 'my_plan' %}" class="text-sm hover:text-indigo-700">My plan</a>
+          <a href="{% url 'student_attendance' %}" class="text-sm hover:text-indigo-700">Attendance</a>
         {% elif user.role == "ADVISOR" and not user.is_superuser %}
           <a href="{% url 'advisor_dashboard' %}" class="text-sm hover:text-indigo-700">My students</a>
         {% endif %}
