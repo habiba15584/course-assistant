@@ -13,5 +13,5 @@ class CustomUserAdmin(UserAdmin):
 
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
-    list_display = ("student_id", "user", "major", "level", "gpa", "advisor")
+    list_display = ("student_id", "user", "major", "level", "gpa", "advisor", "face_label")
     search_fields = ("student_id", "user__username", "user__first_name")

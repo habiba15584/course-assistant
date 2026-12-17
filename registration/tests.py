@@ -88,3 +88,8 @@ class RegistrationFlowTests(TestCase):
         self.login("student2")                     # failed MATH101, GPA 1.8
         r = self.client.post(reverse("generate"), {"courses": ["MATH201"]})
         self.assertContains(r, "Missing prerequisites")
+
+    def test_admin_cannot_use_student_dashboard(self):
+        admin = User.objects.create_superuser(username='admin_test', password='testpassword123')
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(reverse('student_dashboard')).status_code, 403)

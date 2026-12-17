@@ -26,6 +26,9 @@ class StudentProfile(models.Model):
                                 null=True, blank=True, related_name="advisees",
                                 limit_choices_to={"role": "ADVISOR"})
 
+    face_label = models.CharField(max_length=150, blank=True, null=True, unique=True,
+                                  help_text="Exact class label in the consented face model. Leave blank until assigned by an administrator.")
+
     def max_credits(self):
         """Credit-hour limit depends on GPA."""
         if self.gpa >= 3.0:

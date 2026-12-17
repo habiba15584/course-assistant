@@ -4,7 +4,7 @@
   <h1 class="text-2xl font-bold">My plan · {{ term }}</h1>
   {% if plan %}
     <span class="rounded-full px-3 py-1 text-xs font-medium
-      {% if plan.status == 'APPROVED' %}bg-emerald-100 text-emerald-800
+      {% if plan.status == 'APPROVED' or plan.status == 'CONFIRMED' %}bg-emerald-100 text-emerald-800
       {% elif plan.status == 'REJECTED' %}bg-red-100 text-red-800
       {% elif plan.status == 'SUBMITTED' %}bg-amber-100 text-amber-800
       {% else %}bg-slate-100 text-slate-700{% endif %}">{{ plan.get_status_display }}</span>
@@ -21,6 +21,7 @@
   <p class="text-sm text-slate-500 mb-3">{{ credits }} credits</p>
   {% include "_week.html" %}
 
+  {% if plan.status == 'APPROVED' %}<p class="mt-4 bg-amber-50 rounded p-3">Approved. Complete your registration attendance check-in.</p>{% if term.registration_open %}<a href="{% url 'student_attendance' %}" class="inline-block mt-3 rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm">Take attendance</a>{% endif %}{% elif plan.status == 'CONFIRMED' %}<p class="mt-4 bg-emerald-50 rounded p-3">Registration confirmed. Your courses are now recorded in your transcript.</p>{% endif %}
   <div class="mt-6 flex gap-3">
     {% if plan.status == 'DRAFT' %}
       <form method="post" action="{% url 'submit_plan' %}">

@@ -1,34 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="text-2xl font-bold mb-1">Attendance · {{ term }}</h1>
-<p class="text-sm text-slate-500 mb-6">Today is {{ today|date:"l j F Y" }}. Today's classes are listed first.</p>
-
-<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-  <table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left text-slate-500">
-      <tr><th class="px-4 py-2">Class</th><th>Day &amp; time</th><th>Room</th><th>Present today</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for r in rows %}
-        <tr class="border-t border-slate-100 {% if r.today %}bg-indigo-50/40{% endif %}">
-          <td class="px-4 py-2">
-            <b>{{ r.section.course.code }}</b> {{ r.section.get_kind_display }} G{{ r.section.group }}
-            {% if r.today %}<span class="ml-1 rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-xs">Today</span>{% endif %}
-          </td>
-          <td>{{ r.section.get_day_display }} {{ r.section.start|time:"H:i" }}–{{ r.section.end|time:"H:i" }}</td>
-          <td>{{ r.section.room }}</td>
-          <td>{{ r.present }} / {{ r.count }}</td>
-          <td class="text-right pr-4 whitespace-nowrap">
-            <a href="{% url 'take_attendance' r.section.pk %}" class="text-indigo-700 hover:underline">Take attendance</a>
-            <span class="text-slate-300 mx-1">|</span>
-            <a href="{% url 'attendance_report' r.section.pk %}" class="text-indigo-700 hover:underline">Report</a>
-          </td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5" class="px-4 py-3 text-slate-400">No classes this term.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-<p class="text-xs text-slate-500 mt-3">Students appear in a class once their plan is <b>approved</b> by their advisor.</p>
+<h1 class="text-2xl font-bold mb-2">Registration Verification</h1>
+<p class="text-slate-500 mb-6">{{ term|default:"No current term" }} · Verify student identity and presence for course registration, not class attendance.</p>
+<div class="bg-white border rounded-xl p-5 overflow-x-auto">
+<table class="w-full text-sm"><thead class="text-left text-slate-500"><tr><th>Student</th><th>Student ID</th><th>Credits</th><th>Status</th><th></th></tr></thead><tbody>
+{% for p in plans %}<tr class="border-t"><td class="py-3">{{ p.student.get_full_name|default:p.student.username }}</td><td>{{ p.student.profile.student_id|default:"—" }}</td><td>{{ p.total_credits }}</td><td>{{ p.get_status_display }}</td><td class="text-right"><a class="text-indigo-700 font-medium" href="{% url 'verify_registration' p.pk %}">{% if p.status == 'CONFIRMED' %}View record{% else %}Verify registration{% endif %}</a></td></tr>
+{% empty %}<tr><td colspan="5" class="py-4 text-slate-500">No approved or confirmed registration plans.</td></tr>{% endfor %}
+</tbody></table></div>
 {% endblock %}

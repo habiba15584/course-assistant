@@ -9,7 +9,8 @@
 
 {% include "_week.html" %}
 
-<form method="post" class="mt-6 bg-white rounded-xl border border-slate-200 p-5 max-w-xl">
+{% if plan.status == "APPROVED" or plan.status == "CONFIRMED" %}<a class="inline-block mt-4 text-indigo-700" href="{% url 'verify_registration' plan.pk %}">Registration verification</a>{% endif %}
+{% if plan.status == "SUBMITTED" %}<form method="post" class="mt-6 bg-white rounded-xl border border-slate-200 p-5 max-w-xl">
   {% csrf_token %}
   <label class="block text-sm font-medium mb-1" for="comment">Comment to student (optional)</label>
   <textarea id="comment" name="comment" rows="3"
@@ -18,5 +19,5 @@
     <button name="action" value="approve" class="rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm hover:bg-emerald-700">Approve</button>
     <button name="action" value="reject" class="rounded-lg bg-red-600 text-white px-4 py-2 text-sm hover:bg-red-700">Reject</button>
   </div>
-</form>
+</form>{% endif %}
 {% endblock %}

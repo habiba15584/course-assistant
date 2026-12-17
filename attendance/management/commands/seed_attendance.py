@@ -17,7 +17,7 @@ FACE_STUDENTS = [
 
 
 class Command(BaseCommand):
-    help = "Put the 4 face-model students into CS201 (approved plans) so attendance can be tested."
+    help = "Put the 4 face-model students into CS201 (approved plans) so registration verification can be tested."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -43,13 +43,8 @@ class Command(BaseCommand):
 
             plan, plan_created = Plan.objects.get_or_create(
                 student=user, term=term, defaults={"status": Plan.Status.APPROVED})
-            has_cs201 = plan.items.filter(section__course__code="CS201").exists()
-            if not has_cs201:
+            if plan_created:
                 for s in cs201_sections:
                     PlanItem.objects.get_or_create(plan=plan, section=s)
-            if plan_created or plan.status != Plan.Status.APPROVED:
-                plan.status = Plan.Status.APPROVED
-                plan.save()
-            self.stdout.write(f"  {first} {last}: plan {plan.get_status_display()}, in CS201")
-
-        self.stdout.write(self.style.SUCCESS("Done. Open Attendance → CS201 Lecture G1."))
+            self.stdout.write(f"  {username}: {plan.get_status_display()}")
+        self.stdout.write(self.style.SUCCESS("Open Registration verification."))

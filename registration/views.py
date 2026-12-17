@@ -14,18 +14,19 @@ from scheduler.services import (DAYS, Preferences, check_eligibility, credit_lim
                                 eligible_courses, find_conflicts, generate_schedules,
                                 passed_course_ids)
 from .models import Plan, PlanItem
+from .validation import validate_sections
 
 DAY_NAMES = dict(Section.Day.choices)
 
 
 # ---------- helpers ----------
 def role_required(role):
-    """Only let users with this role (or a superuser) open the page."""
+    """Only let users with this role open the page."""
     def decorator(view):
         @wraps(view)
         @login_required
         def wrapper(request, *args, **kwargs):
-            if request.user.role != role and not request.user.is_superuser:
+            if request.user.role != role or request.user.is_superuser or (role == "STUDENT" and request.user.is_staff):
                 raise PermissionDenied
             return view(request, *args, **kwargs)
         return wrapper
@@ -49,6 +50,8 @@ def credits_of(sections):
 # ---------- everyone ----------
 @login_required
 def home(request):
+    if request.user.is_superuser or request.user.role == "ADMIN" or (request.user.is_staff and request.user.role != "ADVISOR"):
+        return redirect("admin:index")
     if request.user.role == "ADVISOR":
         return redirect("advisor_dashboard")
     if request.user.role == "STUDENT":
@@ -98,6 +101,10 @@ def generate(request):
                             prefer=request.POST.get("prefer", "any"))
         if not selected:
             messages.error(request, "Choose at least one course.")
+        elif not hasattr(request.user, "profile"):
+            messages.error(request, "Student profile is missing. Contact the administrator.")
+        elif not term.registration_open:
+            messages.error(request, "Registration is closed.")
         else:
             result = generate_schedules(request.user, term, selected, prefs)
             for opt in result["options"]:
@@ -124,26 +131,21 @@ def choose_option(request):
         messages.error(request, "Registration is closed.")
         return redirect("generate")
 
-    ids = [int(i) for i in request.POST.get("ids", "").split(",") if i.isdigit()]
+    try:
+        ids = [int(i) for i in request.POST.get("ids", "").split(",")]
+    except ValueError:
+        ids = []
     sections = list(Section.objects.filter(id__in=ids, term=term).select_related("course"))
-
-    # Never trust the browser: check everything again on the server
-    passed = passed_course_ids(request.user)
-    courses = {s.course for s in sections}
-    valid = (sections
-             and not find_conflicts(sections)
-             and all(check_eligibility(request.user, c, passed)[0] for c in courses)
-             and credits_of(sections) <= credit_limit(request.user))
-    if not valid:
-        messages.error(request, "That timetable is not valid any more. Please generate again.")
+    error = validate_sections(request.user, term, sections)
+    if len(ids) != len(sections) or error:
+        messages.error(request, error or "Invalid timetable. Please generate again.")
         return redirect("generate")
 
-    plan, _ = Plan.objects.get_or_create(student=request.user, term=term)
-    if plan.status in (Plan.Status.SUBMITTED, Plan.Status.APPROVED):
-        messages.error(request, "Your plan is already submitted. Ask your advisor to change it.")
-        return redirect("my_plan")
-
     with transaction.atomic():
+        plan, _ = Plan.objects.select_for_update().get_or_create(student=request.user, term=term)
+        if plan.status in (Plan.Status.SUBMITTED, Plan.Status.APPROVED, Plan.Status.CONFIRMED):
+            messages.error(request, "Your plan is locked. Contact your advisor.")
+            return redirect("my_plan")
         plan.items.all().delete()
         PlanItem.objects.bulk_create([PlanItem(plan=plan, section=s) for s in sections])
         plan.status = Plan.Status.DRAFT
@@ -167,13 +169,21 @@ def my_plan(request):
 @role_required("STUDENT")
 @require_POST
 def submit_plan(request):
-    plan = Plan.objects.filter(student=request.user, term=current_term()).first()
-    if not plan or not plan.items.exists() or plan.status != Plan.Status.DRAFT:
-        messages.error(request, "There is no draft plan to submit.")
-    else:
-        plan.status = Plan.Status.SUBMITTED
-        plan.save()
-        messages.success(request, "Plan submitted to your advisor.")
+    term = current_term()
+    with transaction.atomic():
+        plan = Plan.objects.select_for_update().filter(student=request.user, term=term).first()
+        if not term or not term.registration_open or not plan or plan.status != Plan.Status.DRAFT:
+            messages.error(request, "No open draft plan to submit.")
+        else:
+            error = validate_sections(request.user, term, [i.section for i in plan.items.select_related("section__course")])
+            if error:
+                messages.error(request, error)
+            elif not request.user.profile.advisor_id:
+                messages.error(request, "No academic advisor assigned.")
+            else:
+                plan.status = Plan.Status.SUBMITTED
+                plan.save()
+                messages.success(request, "Plan submitted to your advisor.")
     return redirect("my_plan")
 
 
@@ -194,11 +204,19 @@ def review_plan(request, pk):
     plan = get_object_or_404(Plan, pk=pk, student__profile__advisor=request.user)
     if request.method == "POST":
         action = request.POST.get("action")
-        if action in ("approve", "reject"):
-            plan.status = Plan.Status.APPROVED if action == "approve" else Plan.Status.REJECTED
-            plan.advisor_comment = request.POST.get("comment", "").strip()
-            plan.save()
-            messages.success(request, f"Plan {plan.get_status_display().lower()}.")
+        with transaction.atomic():
+            plan = get_object_or_404(Plan.objects.select_for_update(), pk=pk, student__profile__advisor=request.user)
+            if plan.status != Plan.Status.SUBMITTED or not plan.term.is_current or not plan.term.registration_open:
+                messages.error(request, "Only submitted plans in an open current term can be reviewed.")
+            elif action in ("approve", "reject"):
+                error = validate_sections(plan.student, plan.term, [i.section for i in plan.items.select_related("section__course")]) if action == "approve" else None
+                if error:
+                    messages.error(request, error)
+                else:
+                    plan.status = Plan.Status.APPROVED if action == "approve" else Plan.Status.REJECTED
+                    plan.advisor_comment = request.POST.get("comment", "").strip()
+                    plan.save()
+                    messages.success(request, f"Plan {plan.get_status_display().lower()}.")
             return redirect("advisor_dashboard")
     sections = [i.section for i in plan.items.select_related("section__course")]
     return render(request, "advisor/review.html", {

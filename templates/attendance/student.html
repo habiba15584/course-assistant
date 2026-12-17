@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-2">Registration Attendance · Face ID</h1>
+<p class="text-slate-500 mb-6">{{ term|default:"No current term" }} · Final registration check-in</p>
+<div class="max-w-xl bg-white border rounded-xl p-6">
+  {% if plan and plan.status == 'CONFIRMED' %}
+    <h2 class="font-semibold text-emerald-700 text-lg">Registration confirmed</h2>
+    <p class="mt-3">Attendance recorded: {{ plan.verification.verified_at }}</p>
+    <p class="mt-2">{{ plan.verification.get_method_display }}</p>
+    <a class="inline-block mt-4 text-indigo-700" href="{% url 'student_dashboard' %}">Back to dashboard</a>
+  {% elif plan and plan.status == 'APPROVED' and term.registration_open %}
+    <h2 class="font-semibold text-lg mb-3">Your timetable has been approved</h2>
+    {% if model_url and expected_name %}
+      <p class="text-sm text-slate-600 mb-4">Allow camera access, look at the camera and wait for a match. This classroom demo processes images in your browser; it does not store photos or provide secure liveness verification.</p>
+      <div id="camera" class="bg-slate-100 rounded-lg w-full max-w-xs aspect-square flex items-center justify-center mb-3">Camera off</div>
+      <div class="flex gap-2"><button id="start" type="button" class="bg-indigo-600 text-white rounded px-3 py-2">Start camera</button><button id="stop" type="button" class="border rounded px-3 py-2">Stop</button></div>
+      <p id="prediction" class="my-3 text-sm" aria-live="polite">Waiting for face match.</p>
+      <form method="post" action="{% url 'student_attendance' %}" id="face-form">
+        {% csrf_token %}
+        <input type="hidden" id="label" name="label"><input type="hidden" id="confidence" name="confidence">
+        <label class="flex gap-2 my-3 text-sm"><input type="checkbox" name="checked" value="yes" required> I consent to this face check and confirm my registration.</label>
+        <button id="face" disabled type="submit" class="rounded-lg bg-emerald-600 text-white px-4 py-2 font-medium disabled:opacity-40">Confirm attendance</button>
+      </form>
+      {{ model_url|json_script:"model-url" }}{{ expected_name|json_script:"expected-name" }}{{ threshold|json_script:"threshold" }}
+      <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+      <script>
+      (()=>{
+        const el=id=>document.getElementById(id), data=id=>JSON.parse(el(id).textContent);
+        const url=data('model-url').replace(/\/?$/, '/'), expected=data('expected-name').trim(), threshold=data('threshold');
+        let model, webcam, running=false, streak=0, generation=0;
+        function reset(){streak=0;el('face').disabled=true;el('label').value='';el('confidence').value='';}
+        function stop(){generation++;running=false;if(webcam)webcam.stop();webcam=null;el('camera').textContent='Camera off';reset();el('start').disabled=false;}
+        async function loop(token){
+          if(!running||token!==generation)return;
+          try{
+            webcam.update();const predictions=await model.predict(webcam.canvas);
+            if(!running||token!==generation)return;
+            const best=predictions.reduce((a,b)=>b.probability>a.probability?b:a);
+            if(best.className.trim()===expected && best.probability>=threshold){
+              streak++;el('prediction').textContent='Matching face: '+Math.round(best.probability*100)+'%';
+              if(streak>=3){el('label').value=expected;el('confidence').value=best.probability;el('face').disabled=false;el('prediction').textContent='Face matched. Confirm attendance.';}
+            }else{reset();el('prediction').textContent='Face not matched. Try again.';}
+            setTimeout(()=>loop(token),300);
+          }catch(e){stop();el('prediction').textContent='Camera or model error: '+e.message;}
+        }
+        el('start').onclick=async()=>{
+          if(!document.querySelector('input[name="checked"]').checked){el('prediction').textContent='Please consent to the face check first.';return;}
+          const token=++generation;el('start').disabled=true;reset();
+          try{
+            el('prediction').textContent='Loading model...';
+            model=model||await tmImage.load(url+'model.json',url+'metadata.json');
+            if(token!==generation)return;
+            if(!model.getClassLabels().some(label=>label.trim()===expected)){stop();el('prediction').textContent='Account face label not found in model. Contact administrator.';return;}
+            const cam=new tmImage.Webcam(300,300,true);
+            await cam.setup();if(token!==generation){cam.stop();return;}
+            webcam=cam;await cam.play();if(token!==generation){cam.stop();return;}
+            el('camera').textContent='';el('camera').appendChild(cam.canvas);cam.canvas.className='w-full h-full';running=true;loop(token);
+          }catch(e){stop();el('prediction').textContent='Could not start: '+e.message;}
+        };
+        el('stop').onclick=()=>{stop();el('prediction').textContent='Camera stopped.';};
+        document.querySelector('input[name="checked"]').addEventListener('change',e=>{if(!e.target.checked)stop();});
+        el('face-form').addEventListener('submit', e=>{if(el('face').disabled || !el('label').value)e.preventDefault();});
+        window.addEventListener('pagehide',stop);
+      })();
+      </script>
+    {% else %}
+      <p class="rounded bg-amber-50 p-3">Face ID is not configured for this student. An administrator must assign the student's exact trained model label and enable the demo model.</p>
+    {% endif %}
+  {% else %}
+    <h2 class="font-semibold">Attendance not available yet</h2>
+    <p class="text-sm text-slate-600 mt-2">Your advisor must approve your plan and registration must be open before you can check in.</p>
+    <a class="inline-block mt-4 text-indigo-700" href="{% url 'my_plan' %}">View my plan</a>
+  {% endif %}
+</div>
+{% endblock %}
