@@ -44,6 +44,9 @@ if RENDER_HOST:
         raise RuntimeError("DATABASE_URL is required for hosted deployments")
 
 
+DEMO_FACE_CHECKIN = os.getenv("DEMO_FACE_CHECKIN", "False") == "True"
+TM_MODEL_URL = os.getenv("TM_MODEL_URL", "")
+
 # Application definition
 
 INSTALLED_APPS = [

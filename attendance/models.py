@@ -32,6 +32,7 @@ class RegistrationVerification(models.Model):
         FACE = "FACE", "Face-assisted (staff confirmed)"
         MANUAL = "MANUAL", "Manual ID check"
         SELF = "SELF", "Student self check-in"
+        SFACE = "SFACE", "Student face check-in (demo)"
 
     plan = models.OneToOneField("registration.Plan", on_delete=models.PROTECT,
                                 related_name="verification")

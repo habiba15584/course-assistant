@@ -115,8 +115,13 @@ def student_attendance(request):
         return HttpResponseNotAllowed(['GET', 'POST'])
     term = Term.objects.filter(is_current=True).first()
     plan = Plan.objects.filter(student=request.user, term=term).first() if term else None
+    profile = getattr(request.user, 'profile', None)
+    expected = (getattr(profile, 'face_label', None) or '').strip()
+    model_url = getattr(settings, 'TM_MODEL_URL', '') if getattr(settings, 'DEMO_FACE_CHECKIN', False) else ''
+    threshold = getattr(settings, 'FACE_THRESHOLD', 0.80)
     if request.method == 'GET':
-        return render(request, 'attendance/student.html', {'plan': plan, 'term': term})
+        return render(request, 'attendance/student.html', {'plan': plan, 'term': term,
+                      'model_url': model_url, 'expected_name': expected, 'threshold': threshold})
     if not plan:
         messages.error(request, 'No registration plan is available.')
         return redirect('student_attendance')
@@ -129,10 +134,19 @@ def student_attendance(request):
         if plan.status != Plan.Status.APPROVED or not term.is_current or not term.registration_open:
             messages.error(request, 'Your advisor must approve your plan before you can check in.')
             return redirect('student_attendance')
-        if request.POST.get('checked') != 'yes' or not request.user.check_password(request.POST.get('password', '')):
-            messages.error(request, 'Confirm your attendance and enter your account password.')
+        if not model_url or not expected or expected.casefold() in {'no face', 'nothing', 'background', 'unknown'}:
+            messages.error(request, 'Face ID is not configured for your account. Contact the administrator.')
             return redirect('student_attendance')
-        error = finalize_plan(plan, term, request.user, RegistrationVerification.Method.SELF)
+        try:
+            confidence = float(request.POST.get('confidence', ''))
+        except (TypeError, ValueError):
+            confidence = 0
+        if (request.POST.get('checked') != 'yes' or request.POST.get('label', '').strip() != expected
+                or not math.isfinite(confidence) or not threshold <= confidence <= 1):
+            messages.error(request, 'Face match unsuccessful. Please try again.')
+            return redirect('student_attendance')
+        # Classroom demo only: client-side predictions are not cryptographic evidence of identity.
+        error = finalize_plan(plan, term, request.user, RegistrationVerification.Method.SFACE, confidence)
         if error:
             messages.error(request, error)
             return redirect('student_attendance')

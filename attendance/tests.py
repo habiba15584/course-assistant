@@ -1,5 +1,5 @@
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from accounts.models import User
 from records.models import Enrollment
@@ -57,29 +57,37 @@ class RegistrationVerificationTests(TestCase):
         self.assertFalse(RegistrationVerification.objects.exists())
 
 
-    def test_student_self_checkin(self):
-        self.student.set_password('demo-test-only-password')
-        self.student.save()
+    @override_settings(DEMO_FACE_CHECKIN=True, TM_MODEL_URL='https://example.com/model/')
+    def test_student_face_checkin(self):
+        profile = self.student.profile
+        profile.face_label = 'Demo class'
+        profile.save()
         self.client.force_login(self.student)
         url = reverse('student_attendance')
-        self.assertContains(self.client.get(url), 'Confirm attendance')
-        self.client.post(url, {'checked': 'yes', 'password': 'wrong'})
-        self.assertFalse(RegistrationVerification.objects.filter(plan=self.plan).exists())
-        data = {'checked': 'yes', 'password': 'demo-test-only-password'}
+        self.assertContains(self.client.get(url), 'Start camera')
+        for data in [{'checked':'yes','password':'anything'}, {'checked':'yes','label':'Other','confidence':'0.99'}, {'checked':'yes','label':'Demo class','confidence':'NaN'}, {'checked':'yes','label':'Demo class','confidence':'0.5'}]:
+            self.client.post(url, data)
+            self.assertFalse(RegistrationVerification.objects.filter(plan=self.plan).exists())
+        data = {'checked':'yes','label':'Demo class','confidence':'0.97'}
         self.client.post(url, data)
         self.client.post(url, data)
         self.plan.refresh_from_db()
         self.assertEqual(self.plan.status, 'CONFIRMED')
         verification = RegistrationVerification.objects.get(plan=self.plan)
-        self.assertEqual(verification.method, 'SELF')
+        self.assertEqual(verification.method, 'SFACE')
         self.assertEqual(verification.verified_by, self.student)
         self.assertTrue(Enrollment.objects.filter(student=self.student, term=self.plan.term, status='IN_PROGRESS').exists())
 
-    def test_self_checkin_requires_approval(self):
-        self.student.set_password('demo-test-only-password')
-        self.student.save()
+    @override_settings(DEMO_FACE_CHECKIN=True, TM_MODEL_URL='https://example.com/model/')
+    def test_face_checkin_requires_approval_and_label(self):
+        self.client.force_login(self.student)
+        data = {'checked':'yes','label':'Demo class','confidence':'0.97'}
+        self.client.post(reverse('student_attendance'), data)
+        self.assertFalse(RegistrationVerification.objects.filter(plan=self.plan).exists())
+        profile = self.student.profile
+        profile.face_label = 'Demo class'
+        profile.save()
         self.plan.status = Plan.Status.SUBMITTED
         self.plan.save()
-        self.client.force_login(self.student)
-        self.client.post(reverse('student_attendance'), {'checked': 'yes', 'password': 'demo-test-only-password'})
+        self.client.post(reverse('student_attendance'), data)
         self.assertFalse(RegistrationVerification.objects.filter(plan=self.plan).exists())
