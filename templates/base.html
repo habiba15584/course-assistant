@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,46 +6,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Course Registration Assistant{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'course-assistant.css' %}">
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-  <nav class="bg-white border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-6">
-      <a href="{% url 'home' %}" class="font-bold text-indigo-700">🎓 Course Assistant</a>
-      {% if user.is_authenticated %}
-        {% if user.role == "STUDENT" %}
-          <a href="{% url 'student_dashboard' %}" class="text-sm hover:text-indigo-700">Dashboard</a>
-          <a href="{% url 'course_list' %}" class="text-sm hover:text-indigo-700">Courses</a>
-          <a href="{% url 'generate' %}" class="text-sm hover:text-indigo-700">Generate schedule</a>
-          <a href="{% url 'my_plan' %}" class="text-sm hover:text-indigo-700">My plan</a>
-        {% elif user.role == "ADVISOR" %}
-          <a href="{% url 'advisor_dashboard' %}" class="text-sm hover:text-indigo-700">My students</a>
-        {% endif %}
-        {% if user.role == "ADVISOR" or user.role == "ADMIN" or user.is_staff %}
-          <a href="{% url 'attendance_sections' %}" class="text-sm hover:text-indigo-700">📷 Attendance</a>
-        {% endif %}
-        {% if user.is_staff %}
-          <a href="{% url 'admin:index' %}" class="text-sm hover:text-indigo-700">Admin</a>
-        {% endif %}
-        <div class="ml-auto flex items-center gap-3 text-sm">
-          <span class="text-slate-500">{{ user.get_full_name|default:user.username }}</span>
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="px-3 py-1 rounded border border-slate-300 hover:bg-slate-100">Log out</button>
-          </form>
-        </div>
+<body class="portal">
+{% if user.is_authenticated %}
+<div class="portal-layout">
+  <aside class="side">
+    <a href="{% url 'home' %}" class="brand">{% include 'partials/icon.html' with name='cap' cls='brand-icon' %} Course Assistant</a>
+    <nav class="side-links" aria-label="Main navigation">
+      {% with current=request.resolver_match.url_name %}
+      {% if user.role == "STUDENT" and not user.is_staff and not user.is_superuser %}
+        <a href="{% url 'student_dashboard' %}" class="side-link {% if current == 'student_dashboard' %}active{% endif %}" {% if current == 'student_dashboard' %}aria-current="page"{% endif %}>{% include 'partials/icon.html' with name='home' cls='nav-icon' %} Dashboard</a>
+        <a href="{% url 'course_list' %}" class="side-link {% if current == 'course_list' %}active{% endif %}">{% include 'partials/icon.html' with name='layers' cls='nav-icon' %} Courses</a>
+        <a href="{% url 'generate' %}" class="side-link {% if current == 'generate' %}active{% endif %}">{% include 'partials/icon.html' with name='calendar' cls='nav-icon' %} Generate schedule</a>
+        <a href="{% url 'my_plan' %}" class="side-link {% if current == 'my_plan' %}active{% endif %}">{% include 'partials/icon.html' with name='plan' cls='nav-icon' %} My plan</a>
+        <a href="{% url 'student_attendance' %}" class="side-link {% if current == 'student_attendance' %}active{% endif %}">{% include 'partials/icon.html' with name='attendance' cls='nav-icon' %} Attendance</a>
+      {% elif user.role == "ADVISOR" and not user.is_superuser %}
+        <a href="{% url 'advisor_dashboard' %}" class="side-link {% if current == 'advisor_dashboard' or current == 'review_plan' %}active{% endif %}">{% include 'partials/icon.html' with name='home' cls='nav-icon' %} My students</a>
       {% endif %}
-    </div>
-  </nav>
-
-  <main class="max-w-6xl mx-auto px-4 py-8">
-    {% for message in messages %}
-      <div class="mb-4 rounded-lg px-4 py-3 text-sm
-        {% if message.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
-        {% else %}bg-emerald-50 text-emerald-800 border border-emerald-200{% endif %}">
-        {{ message }}
+      {% if user.role == "ADVISOR" or user.role == "ADMIN" or user.is_staff %}
+        <a href="{% url 'attendance_sections' %}" class="side-link {% if current == 'attendance_sections' or current == 'verify_registration' %}active{% endif %}">{% include 'partials/icon.html' with name='attendance' cls='nav-icon' %} Registration verification</a>
+      {% endif %}
+      {% if user.is_staff %}
+        <a href="{% url 'admin:index' %}" class="side-link">{% include 'partials/icon.html' with name='settings' cls='nav-icon' %} Admin</a>
+      {% endif %}
+      {% endwith %}
+    </nav>
+    <div class="side-footer">Egyptian Chinese University</div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <h1 class="page-title">{% block page_heading %}{% with current=request.resolver_match.url_name %}{% if current == 'student_dashboard' %}Dashboard{% elif current == 'course_list' %}Courses{% elif current == 'generate' %}Generate schedule{% elif current == 'my_plan' %}My plan{% elif current == 'student_attendance' %}Attendance{% elif current == 'advisor_dashboard' or current == 'review_plan' %}Advisor portal{% else %}Course Assistant{% endif %}{% endwith %}{% endblock %}</h1>
+      <div class="header-actions">
+        {% if term %}<span class="term-pill">{% include 'partials/icon.html' with name='calendar' %} {{ term }}</span>{% endif %}
+        <details class="account-menu">
+          <summary>{% include 'partials/avatar.html' with size='small' %}<span class="account-name">{{ user.get_full_name|default:user.username }}</span>{% include 'partials/icon.html' with name='chevron' %}</summary>
+          <div class="account-popup"><form action="{% url 'logout' %}" method="post">{% csrf_token %}<button type="submit">Log out</button></form></div>
+        </details>
       </div>
-    {% endfor %}
-    {% block content %}{% endblock %}
-  </main>
+    </header>
+    <main class="main-content">
+{% else %}
+<header class="guest-top"><a href="{% url 'home' %}">Course Assistant</a></header>
+<main class="guest-main">
+{% endif %}
+      {% for message in messages %}<div class="message {% if message.tags == 'error' %}error{% endif %}" role="status">{{ message }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+</main>
+{% if user.is_authenticated %}</div></div>{% endif %}
 </body>
 </html>

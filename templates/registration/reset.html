@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Reset registration{% endblock %}
+{% block content %}
+<section class="max-w-3xl mx-auto bg-white rounded-xl border p-7">
+  <h2 class="text-2xl font-bold mb-2">Reset Registration</h2>
+  <p class="text-slate-600 mb-5">Start the classroom registration demo again. Only current-term plans, selections, approvals and registration confirmations are cleared. Student accounts, passwords, GPA, profile photos, past grades and unrelated class attendance are preserved.</p>
+  {% if term %}
+  <p class="mb-3"><strong>Current term:</strong> {{ term }}</p>
+  {% if not term.registration_open %}<p class="message error">Registration is closed. Open this term in Admin before repeating the demo.</p>{% endif %}
+  <table class="transcript w-full mb-5"><thead><tr><th>Student</th><th>Current status</th></tr></thead>
+  <tbody>{% for plan in plans %}<tr><td>{{ plan.student.get_full_name|default:plan.student.username }}</td><td>{{ plan.get_status_display }}</td></tr>{% empty %}<tr><td colspan="2">No current registration plans.</td></tr>{% endfor %}</tbody></table>
+  <form method="post" class="space-y-4">{% csrf_token %}
+    <label class="block"><input type="checkbox" name="confirm" value="yes" required> I confirm that the current-term registration should be reset. A private backup will be saved first.</label>
+    <button type="submit" class="bg-red-700 text-white rounded-lg px-4 py-3 font-semibold">Reset current registration</button>
+    <a href="{% url 'admin:index' %}" class="btn-outline">Back to Admin</a>
+  </form>
+  {% else %}<p class="message error">Exactly one current term must be configured.</p>{% endif %}
+</section>
+{% endblock %}

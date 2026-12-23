@@ -9,6 +9,7 @@ class Plan(models.Model):
         SUBMITTED = "SUBMITTED", "Submitted"
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
+        CONFIRMED = "CONFIRMED", "Confirmed"
 
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                 related_name="plans")

@@ -1,32 +1,40 @@
-{% extends "base.html" %}
-{% block title %}Log in{% endblock %}
-{% block content %}
-<div class="max-w-sm mx-auto mt-12 bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
-  <h1 class="text-2xl font-bold mb-1">Log in</h1>
-  <p class="text-sm text-slate-500 mb-6">Use your university account.</p>
-
-  {% if form.errors %}
-    <div class="mb-4 rounded-lg bg-red-50 text-red-800 border border-red-200 px-3 py-2 text-sm">
-      Wrong username or password.
-    </div>
-  {% endif %}
-
-  <form method="post" class="space-y-4">
-    {% csrf_token %}
-    <div>
-      <label class="block text-sm font-medium mb-1" for="id_username">Username</label>
-      <input id="id_username" name="username" autofocus required
-             class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-indigo-500">
-    </div>
-    <div>
-      <label class="block text-sm font-medium mb-1" for="id_password">Password</label>
-      <input id="id_password" name="password" type="password" required
-             class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-indigo-500">
-    </div>
-    <input type="hidden" name="next" value="{{ next }}">
-    <button class="w-full rounded-lg bg-indigo-600 text-white py-2 font-medium hover:bg-indigo-700">
-      Log in
-    </button>
-  </form>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; object-src 'none'">
+  <title>Course Assistant | Student project demo</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f1f5fb;color:#152b48;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+    header{background:#fff;border-bottom:1px solid #dce4ef;padding:24px 32px;font-weight:750;font-size:20px}
+    main{padding:52px 20px}.login{max-width:420px;margin:0 auto;background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:32px;box-shadow:0 4px 18px #122b4710}
+    h1{font-size:26px;margin:0 0 10px}p{line-height:1.5;color:#52647d;font-size:14px;margin:0 0 20px}
+    label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}input:not([type=hidden]){width:100%;padding:12px;border:1px solid #bac9db;border-radius:8px;font:inherit;color:inherit}
+    input:focus{outline:2px solid #305bb6;outline-offset:2px}button{display:block;width:100%;margin-top:22px;background:#2853ad;color:white;border:0;border-radius:8px;padding:13px;font:inherit;font-weight:650;cursor:pointer}
+    button:hover{background:#21468e}.notice{background:#eef4fb;border-radius:8px;padding:12px;margin:0 0 18px;font-size:13px;color:#314664}.error{background:#fff0f0;border:1px solid #ebc5c5;border-radius:8px;padding:12px;color:#a22626;font-size:14px}
+  </style>
+</head>
+<body>
+<header>Course Assistant</header>
+<main>
+  <section class="login" aria-labelledby="login-title">
+    <h1 id="login-title">Log in to the demo</h1>
+    <p>Course Registration Assistant — a student project demonstration.</p>
+    <p class="notice">This is not the official university website. Use only the demo username and password provided by the project team. Do not enter your real university or personal account credentials.</p>
+    {% if form.errors %}
+      <div class="error" role="alert">Wrong username or password.</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="id_username">Demo username</label>
+      <input id="id_username" name="username" autocomplete="username" autofocus required>
+      <label for="id_password">Demo password</label>
+      <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit">Log in</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

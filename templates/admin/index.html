@@ -1,0 +1,11 @@
+{% extends "admin/index.html" %}
+{% block content %}
+{% if user.is_superuser %}
+<div style="margin:0 0 18px;padding:16px;border:1px solid var(--hairline-color);border-radius:8px;">
+  <h2 style="margin-top:0;">Classroom demo</h2>
+  <p>Start the current-term registration process again without deleting student accounts or previous grades.</p>
+  <a href="{% url 'registration_reset' %}" class="button" style="display:inline-block;padding:10px 16px;">Reset Registration</a>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}
