@@ -1,57 +1,56 @@
 {% extends "base.html" %}
+{% block title %}Student Dashboard · Course Assistant{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">Welcome, {{ user.first_name|default:user.username }}</h1>
-
-<div class="grid md:grid-cols-4 gap-4 mb-8">
-  <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-xs text-slate-500">Student ID</div>
-    <div class="text-lg font-semibold">{{ profile.student_id|default:"—" }}</div>
-    <div class="text-xs text-slate-500 mt-1">{{ profile.major }}{% if profile %} · Level {{ profile.level }}{% endif %}</div>
-  </div>
-  <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-xs text-slate-500">GPA</div>
-    <div class="text-lg font-semibold">{{ profile.gpa|default:"—" }}</div>
-  </div>
-  <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-xs text-slate-500">Credits completed</div>
-    <div class="text-lg font-semibold">{{ credits_done }}</div>
-  </div>
-  <div class="bg-white rounded-xl border border-slate-200 p-4">
-    <div class="text-xs text-slate-500">Max credits this term</div>
-    <div class="text-lg font-semibold">{{ limit }}</div>
-  </div>
-</div>
-
-<div class="grid md:grid-cols-2 gap-6">
-  <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <h2 class="font-semibold mb-3">{{ term|default:"No current term" }} registration</h2>
-    {% if plan %}
-      <p class="text-sm mb-4">Your plan status:
-        <span class="font-semibold">{{ plan.get_status_display }}</span></p>
-      <a href="{% url 'my_plan' %}" class="inline-block rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">View my plan</a>
-    {% else %}
-      <p class="text-sm mb-4 text-slate-600">You haven't built a plan yet.</p>
-      <a href="{% url 'generate' %}" class="inline-block rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm hover:bg-indigo-700">Generate my schedule</a>
+<section class="dashboard-profile" aria-label="Student profile">
+  <div class="profile-upload">
+    <div class="photo-wrap">{% include 'partials/avatar.html' with size='large' %}
+      <span class="camera-badge" aria-hidden="true">{% include 'partials/icon.html' with name='camera' %}</span>
+    </div>
+    {% if profile %}
+    <form method="post" action="{% url 'upload_profile_photo' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="file" name="photo" id="profile-photo" class="photo-input" accept="image/jpeg,image/png,image/webp" onchange="if(this.files.length){this.form.submit();}">
+      <label for="profile-photo" class="photo-label">{% include 'partials/icon.html' with name='upload' %} {% if profile.has_profile_photo %}Change profile photo{% else %}Upload profile photo{% endif %}</label>
+      <noscript><button type="submit" class="photo-label">Save photo</button></noscript>
+    </form>
+    {% if profile.has_profile_photo %}<form method="post" action="{% url 'remove_profile_photo' %}">{% csrf_token %}<button type="submit" class="remove-photo">Remove photo</button></form>{% endif %}
     {% endif %}
   </div>
-
-  <div class="bg-white rounded-xl border border-slate-200 p-5">
-    <h2 class="font-semibold mb-3">Transcript</h2>
-    <table class="w-full text-sm">
-      <thead class="text-left text-slate-500"><tr><th class="py-1">Course</th><th>Term</th><th>Grade</th><th>Status</th></tr></thead>
-      <tbody>
-        {% for e in history %}
-          <tr class="border-t border-slate-100">
-            <td class="py-1">{{ e.course.code }}</td>
-            <td>{{ e.term }}</td>
-            <td>{{ e.grade|default:"—" }}</td>
-            <td class="{% if e.status == 'PASSED' %}text-emerald-700{% elif e.status == 'FAILED' %}text-red-700{% endif %}">{{ e.get_status_display }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="4" class="py-2 text-slate-400">No courses yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="profile-identity">
+    <h2>Welcome, {{ user.first_name|default:user.username }}</h2>
+    <p>Student ID: <strong>{{ profile.student_id|default:"—" }}</strong></p>
+    <p>{{ profile.major }}{% if profile %} · Level {{ profile.level }}{% endif %}</p>
   </div>
+  <div class="stats">
+    <div class="stat">{% include 'partials/icon.html' with name='cap' %}<span class="stat-label">GPA</span><strong class="stat-value">{% if profile %}{{ profile.gpa }}{% else %}—{% endif %}</strong></div>
+    <div class="stat">{% include 'partials/icon.html' with name='layers' %}<span class="stat-label">Credits completed</span><strong class="stat-value">{{ credits_done }}</strong></div>
+    <div class="stat">{% include 'partials/icon.html' with name='book' %}<span class="stat-label">Max credits this term</span><strong class="stat-value">{{ limit }}</strong></div>
+  </div>
+</section>
+<div class="dashboard-bottom">
+  <section class="dash-card registration-card">
+    <h2 class="dash-title">{% include 'partials/icon.html' with name='calendar' %} {{ term|default:"Current term" }} registration</h2>
+    {% if plan %}
+      <div class="plan-status">Your plan status: <span class="status-chip {{ plan.status }}">{{ plan.get_status_display }}</span></div>
+      <div class="dash-actions">
+        <a href="{% url 'my_plan' %}" class="btn-primary">{% include 'partials/icon.html' with name='plan' %} View my plan</a>
+        <a href="{% url 'generate' %}" class="btn-outline">{% include 'partials/icon.html' with name='calendar' %} Generate schedule</a>
+      </div>
+    {% else %}
+      <p class="plan-status">You haven't built a plan yet.</p>
+      <div class="dash-actions"><a href="{% url 'generate' %}" class="btn-primary">{% include 'partials/icon.html' with name='calendar' %} Generate my schedule</a></div>
+    {% endif %}
+  </section>
+  <section class="dash-card">
+    <h2 class="dash-title">{% include 'partials/icon.html' with name='file' %} Transcript</h2>
+    <div class="table-scroll">
+      <table class="transcript">
+        <thead><tr><th>Course</th><th>Term</th><th>Grade</th><th>Status</th></tr></thead>
+        <tbody>{% for e in history %}
+        <tr><td>{{ e.course.code }}</td><td>{{ e.term }}</td><td>{{ e.grade|default:"—" }}</td><td class="{% if e.status == 'PASSED' %}passed{% elif e.status == 'FAILED' %}failed{% endif %}">{{ e.get_status_display }}</td></tr>
+        {% empty %}<tr><td colspan="4">No courses yet.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

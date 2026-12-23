@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}My attendance · Course Assistant{% endblock %}
+{% block content %}
+<section class="dash-card">
+  <h2 class="dash-title">{% include 'partials/icon.html' with name='attendance' %} My attendance</h2>
+  <div class="table-scroll"><table class="transcript">
+    <thead><tr><th>Course</th><th>Section</th><th>Date</th><th>Time</th><th>Method</th></tr></thead>
+    <tbody>{% for row in attendance %}<tr><td>{{ row.section.course.code }}</td><td>{{ row.section }}</td><td>{{ row.date }}</td><td>{{ row.time|time:"H:i" }}</td><td>{{ row.get_method_display }}</td></tr>
+    {% empty %}<tr><td colspan="5">No attendance recorded yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}
