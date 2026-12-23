@@ -1,13 +1,19 @@
 from functools import wraps
+from io import BytesIO
+
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.http import HttpResponse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import StudentProfile
+from attendance.models import Attendance
 from catalog.models import Section, Term
 from records.models import Enrollment
 from scheduler.services import (DAYS, Preferences, check_eligibility, credit_limit,
@@ -72,6 +78,77 @@ def student_dashboard(request):
         "limit": credit_limit(request.user),
         "plan": plan,
     })
+
+
+# ---------- student profile photo ----------
+@role_required("STUDENT")
+@require_POST
+def upload_profile_photo(request):
+    profile = get_object_or_404(StudentProfile, user=request.user)
+    upload = request.FILES.get("photo")
+    if not upload or not upload.size:
+        messages.error(request, "Please choose an image.")
+        return redirect("student_dashboard")
+    if upload.size > 5 * 1024 * 1024:
+        messages.error(request, "Please choose an image smaller than 5 MB.")
+        return redirect("student_dashboard")
+    try:
+        # Check the actual image format, not the filename. Re-encode to a small
+        # static JPEG with no uploaded metadata, executable content, or EXIF.
+        with Image.open(upload) as image:
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Unsupported image format")
+            if image.width * image.height > 20_000_000 or getattr(image, "is_animated", False):
+                raise ValueError("Unsupported image dimensions")
+            image = ImageOps.exif_transpose(image)
+            image.thumbnail((512, 512))
+            if image.mode == "RGBA" or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+                background = Image.new("RGB", rgba.size, "white")
+                background.paste(rgba, mask=rgba.getchannel("A"))
+                image = background
+            else:
+                image = image.convert("RGB")
+            output = BytesIO()
+            image.save(output, format="JPEG", quality=88, optimize=True)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+        messages.error(request, "Choose a valid JPEG, PNG or WebP image under 5 MB.")
+        return redirect("student_dashboard")
+
+    profile.profile_photo = output.getvalue()
+    profile.profile_photo_updated = timezone.now()
+    profile.save(update_fields=["profile_photo", "profile_photo_updated"])
+    messages.success(request, "Your profile photo has been saved.")
+    return redirect("student_dashboard")
+
+
+@role_required("STUDENT")
+@require_GET
+def profile_photo(request):
+    profile = get_object_or_404(StudentProfile, user=request.user)
+    if not profile.has_profile_photo:
+        return HttpResponse(status=404)
+    response = HttpResponse(bytes(profile.profile_photo), content_type="image/jpeg")
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@role_required("STUDENT")
+@require_POST
+def remove_profile_photo(request):
+    profile = get_object_or_404(StudentProfile, user=request.user)
+    profile.profile_photo = b""
+    profile.profile_photo_updated = None
+    profile.save(update_fields=["profile_photo", "profile_photo_updated"])
+    messages.success(request, "Your profile photo was removed.")
+    return redirect("student_dashboard")
+
+
+@role_required("STUDENT")
+def student_attendance(request):
+    rows = Attendance.objects.filter(student=request.user).select_related("section__course")
+    return render(request, "student/attendance.html", {"attendance": rows, "term": current_term()})
 
 
 @role_required("STUDENT")

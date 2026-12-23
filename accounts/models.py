@@ -26,6 +26,14 @@ class StudentProfile(models.Model):
                                 null=True, blank=True, related_name="advisees",
                                 limit_choices_to={"role": "ADVISOR"})
 
+    # Store a small, sanitized JPEG in the database so the photo survives deployment restarts.
+    profile_photo = models.BinaryField(blank=True, default=bytes, editable=False)
+    profile_photo_updated = models.DateTimeField(null=True, blank=True, editable=False)
+
+    @property
+    def has_profile_photo(self):
+        return bool(self.profile_photo)
+
     def max_credits(self):
         """Credit-hour limit depends on GPA."""
         if self.gpa >= 3.0:
