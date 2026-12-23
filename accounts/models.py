@@ -29,6 +29,14 @@ class StudentProfile(models.Model):
     face_label = models.CharField(max_length=150, blank=True, null=True, unique=True,
                                   help_text="Exact class label in the consented face model. Leave blank until assigned by an administrator.")
 
+    # Store a small, sanitized JPEG in the database so the photo survives deployment restarts.
+    profile_photo = models.BinaryField(blank=True, default=bytes, editable=False)
+    profile_photo_updated = models.DateTimeField(null=True, blank=True, editable=False)
+
+    @property
+    def has_profile_photo(self):
+        return bool(self.profile_photo)
+
     def max_credits(self):
         """Credit-hour limit depends on GPA."""
         if self.gpa >= 3.0:
